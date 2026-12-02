@@ -667,12 +667,10 @@ Private Sub CrownPullApply(ByVal answer As String, ByVal policyNo As String, ByV
             End If
         End If
 
-        If k <= liens.Count And k <= 2 Then
+        ' 2 Dec: vehicles 3 and 4 have detail boxes too now (T31 / V31).
+        If k <= liens.Count Then
             CrownPullAdd changes, wsEdit, col & "30", "Vehicle " & k & " - lien holder", "Yes"
             CrownPullAdd changes, wsEdit, col & "31", "Vehicle " & k & " - lien holder detail", Trim$(liens(k)(1) & ", " & liens(k)(2))
-        ElseIf k <= liens.Count Then
-            CrownPullAdd changes, wsEdit, col & "30", "Vehicle " & k & " - lien holder", "Yes"
-            notes.Add "Vehicle " & k & " lienholder: " & liens(k)(1) & ", " & liens(k)(2) & " (Edit Data has no detail box for vehicle " & k & ")"
         End If
     Next k
 
@@ -692,7 +690,7 @@ Private Sub CrownPullApply(ByVal answer As String, ByVal policyNo As String, ByV
             ' the page mentions one the tool could not read (then it is left alone).
             If k > liens.Count And Len(lienSeen) = 0 Then
                 CrownPullAdd changes, wsEdit, col & "30", "Vehicle " & k & " - lien holder", ""
-                If k <= 2 Then CrownPullAdd changes, wsEdit, col & "31", "Vehicle " & k & " - lien holder detail", ""
+                CrownPullAdd changes, wsEdit, col & "31", "Vehicle " & k & " - lien holder detail", ""
             End If
         Next k
     End If
