@@ -591,7 +591,7 @@ Private Function CrownQuoteTidy(ByVal heading As String, ByVal value As String) 
     If low = "dob" Or low = "driver_2_dob" Then
         ' 9 Dec: read month/day/year by hand (CDate follows the PC's region) and
         ' written with a real "/" (a plain "/" in Format$ becomes the region's separator).
-        If Not IsEmpty(CrownUsDate(value)) Then CrownQuoteTidy = Format$(CrownUsDate(value), "m\/d\/yyyy")
+        If Not IsEmpty(CrownDobDate(value)) Then CrownQuoteTidy = Format$(CrownDobDate(value), "m\/d\/yyyy")
         Exit Function
     End If
 
@@ -1551,7 +1551,7 @@ Public Function CrownSyncDriversFromSite(ByVal submissionId As Long) As Long
                 ' "2 / 21 / 1999" on the website, a real date on Output. 9 Dec: read
                 ' month/day/year by hand, and a date stored as text is rewritten as a date.
                 Dim wantD As Variant, haveD As Variant
-                wantD = CrownUsDate(want)
+                wantD = CrownDobDate(want)
                 haveD = output.Cells(2, CLng(m(1))).value
                 If Not IsEmpty(wantD) Then
                     If VarType(haveD) = vbDate Then
