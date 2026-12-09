@@ -762,7 +762,7 @@ Public Function CrownVerveDriverGaps(ByVal n As Long, ByVal firstName As String,
 
     If Len(Trim$(gender)) = 0 Or LCase$(Trim$(gender)) Like "select*" Then gaps = gaps & ", gender"
     If Len(Trim$(marital)) = 0 Or LCase$(Trim$(marital)) Like "select*" Then gaps = gaps & ", marital status"
-    If Not IsDate(dob) Then gaps = gaps & ", date of birth"
+    If IsEmpty(CrownUsDate(dob)) Then gaps = gaps & ", date of birth"   ' 9 Dec: not IsDate (follows the PC's region)
     If Len(gaps) = 0 Then Exit Function
 
     said = "Driver " & n & IIf(Len(Trim$(firstName)) > 0, " (" & Trim$(firstName) & ")", "") & _

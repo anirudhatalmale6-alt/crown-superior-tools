@@ -589,11 +589,9 @@ Private Function CrownQuoteTidy(ByVal heading As String, ByVal value As String) 
     End If
 
     If low = "dob" Or low = "driver_2_dob" Then
-        On Error Resume Next
-        when = CDate(value)
-        On Error GoTo 0
-
-        If Year(when) > 1900 Then CrownQuoteTidy = Format$(when, "m/d/yyyy")
+        ' 9 Dec: read month/day/year by hand (CDate follows the PC's region) and
+        ' written with a real "/" (a plain "/" in Format$ becomes the region's separator).
+        If Not IsEmpty(CrownUsDate(value)) Then CrownQuoteTidy = Format$(CrownUsDate(value), "m\/d\/yyyy")
         Exit Function
     End If
 
@@ -1526,7 +1524,10 @@ Public Function CrownSyncDriversFromSite(ByVal submissionId As Long) As Long
     Set output = ThisWorkbook.Sheets("Output")
 
     ' website field (name trimmed) -> Output column (modZVariable)
+    ' 9 Dec: driver 1's date of birth, gender and marital status too (United read
+    ' "Married " as Single; a day/month PC lost or flipped the date of birth).
     map = Array( _
+        Array("Date of Birth", colDriverDOB1), Array("Gender", colDriverGender1), Array("Marital Status", colDriverMaritalStatus1), _
         Array("Second driver", colDriver2), Array("Driver_2_relation", colDriverRelation2), Array("Exclude", colDriverExcluded2), _
         Array("Driver 2 First", colDriverFirstName2), Array("Driver 2 Last", colDriverLastName2), Array("Driver 2 dob", colDriverDOB2), _
         Array("driver 2 Gender", colDriverGender2), Array("Driver 2 Marital Status", colDriverMaritalStatus2), Array("Driver 2 DL", colDriverLicense2), _
@@ -1546,18 +1547,20 @@ Public Function CrownSyncDriversFromSite(ByVal submissionId As Long) As Long
             If LCase$(want) = "select" Then want = ""
             have = Trim$(CStr(output.Cells(2, CLng(m(1))).Text))
 
-            If InStr(1, CStr(m(0)), "dob", vbTextCompare) > 0 Then
-                ' "2 / 21 / 1999" on the website, a date on Output.
-                want = Replace(want, " ", "")
-                If IsDate(want) And IsDate(output.Cells(2, CLng(m(1))).value) Then
-                    If CDate(want) = CDate(output.Cells(2, CLng(m(1))).value) Then GoTo NextField
-                End If
-                If IsDate(want) Then
-                    If StrComp(have, want, vbTextCompare) <> 0 Then
-                        output.Cells(2, CLng(m(1))).value = CDate(want)
-                        fixed = fixed & ", " & CStr(m(0)) & " '" & have & "' -> '" & want & "'"
-                        n = n + 1
+            If InStr(1, CStr(m(0)), "dob", vbTextCompare) > 0 Or StrComp(CStr(m(0)), "Date of Birth", vbTextCompare) = 0 Then
+                ' "2 / 21 / 1999" on the website, a real date on Output. 9 Dec: read
+                ' month/day/year by hand, and a date stored as text is rewritten as a date.
+                Dim wantD As Variant, haveD As Variant
+                wantD = CrownUsDate(want)
+                haveD = output.Cells(2, CLng(m(1))).value
+                If Not IsEmpty(wantD) Then
+                    If VarType(haveD) = vbDate Then
+                        If CLng(haveD) = CLng(wantD) Then GoTo NextField
                     End If
+                    output.Cells(2, CLng(m(1))).NumberFormat = "mm/dd/yyyy"
+                    output.Cells(2, CLng(m(1))).value = wantD
+                    fixed = fixed & ", " & CStr(m(0)) & " '" & have & "' -> '" & want & "'"
+                    n = n + 1
                     GoTo NextField
                 End If
             End If
@@ -1568,7 +1571,8 @@ Public Function CrownSyncDriversFromSite(ByVal submissionId As Long) As Long
                 If Len(have) > 0 Or Len(want) = 0 Then GoTo NextField
             End If
 
-            If StrComp(have, want, vbTextCompare) <> 0 Then
+            ' 9 Dec: compared with what is really in the cell, so "Married " is put right too.
+            If StrComp(CStr(output.Cells(2, CLng(m(1))).value), want, vbTextCompare) <> 0 Then
                 output.Cells(2, CLng(m(1))).NumberFormat = "@"
                 output.Cells(2, CLng(m(1))).value = want
                 fixed = fixed & ", " & CStr(m(0)) & " '" & have & "' -> '" & want & "'"
