@@ -954,12 +954,20 @@ Public Sub CrownVerveReadCover(ByVal drv As Object)
         "else if(/^(um\/uim|um|uninsured)[^a-z]*(bi|bodily)/.test(nm)&&!o.umb){var m=v.match(/added|reduced/i);if(m)o.um=m[0].toLowerCase();o.umb=t(v.replace(/added on|added|reduced/ig,''));}" & _
         "else if(/^(um\/uim|um|uninsured)[^a-z]*(pd|property)/.test(nm)&&!o.ump)o.ump=v;else if(/medical/.test(nm)&&!o.mp)o.mp=v;}" & _
         "if(/^comprehensive/.test(nm))comp[k]=v;if(/^collision/.test(nm))coll[k]=v;});}" & _
-        "lims.forEach(function(li,k){var a=comp[k]||'',b=coll[k]||'';ded.push(a&&b?a+'/'+b:(a||b));});});" & _
+        "lims.forEach(function(li,k){var nc=/not covered|rejected|excluded|declined/i,a=comp[k]||'',b=coll[k]||'',had=a||b;if(nc.test(a))a='';if(nc.test(b))b='';ded.push(a&&b?a+'/'+b:(a||b||(had?'Liability':'')));});});" & _
+        "var nv=ded.length,mf=/not found in make model factor table/i.test(document.body.textContent||'');if(mf&&nv===1)ded[0]='Liability';" & _
         "while(ded.length<4)ded.push('');" & _
-        "return [o.bi,o.pd,o.mp,o.umb,o.ump,o.um].concat(ded.slice(0,4)).join('|');"))
+        "return [o.bi,o.pd,o.mp,o.umb,o.ump,o.um].concat(ded.slice(0,4)).join('|')+(mf&&nv>1?'|MF':'');"))
     Err.Clear
     On Error GoTo 0
 
+    ' 11 Dec (Tony, Ashley 12770): a car Verve cannot find in its make/model table is
+    ' rated liability only - comp/collision come back Not Covered. One car: that car
+    ' is Liability (above). Several: flagged here to check by hand.
+    If Right$(answer, 3) = "|MF" Then
+        answer = Left$(answer, Len(answer) - 3)
+        CrownNoteBlocker "Verve: a vehicle is not in Verve's make/model table - its comprehensive/collision may be Not Covered. Check the coverage on the website."
+    End If
     If InStr(answer, "|") > 0 Then CrownVerveCover = Split(answer, "|")
     CrownNoteBlocker "Verve coverage on the View Quote page: " & answer
 End Sub
