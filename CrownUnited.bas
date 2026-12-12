@@ -449,6 +449,38 @@ Private Function CrownFiguresJs() As String
 End Function
 
 
+' 12 Dec (Tony, Audi Q7 12778): on New Quote, United sometimes leaves a vehicle's
+' Vin# - Symbol (or body type) blank after the VIN - the deductible beside it then
+' has nothing to choose from and the quote stops there. Every blank choice on that
+' vehicle's row gets its first real option (written on QuoteLook), then it waits
+' up to 6 seconds for the CMP/COL list to have more than its "Select".
+Public Sub CrownUnitedFillVehRow(ByVal drv As Object, ByVal n As String)
+    Dim answer As String
+    Dim started As Date
+
+    On Error Resume Next
+    answer = CStr(drv.ExecuteScript( _
+        "var d=document.getElementById('dbxCMPD'+arguments[0]);if(!d)return '';var tr=d.closest('tr');if(!tr)return '';var did=[];" & _
+        "[].slice.call(tr.querySelectorAll('select')).forEach(function(s){if(s===d||s.disabled||(s.value&&s.value!=='0'&&!/select|none/i.test(s.options[s.selectedIndex]?s.options[s.selectedIndex].text:'')))return;" & _
+        "for(var i=0;i<s.options.length;i++){var o=s.options[i],t=(o.text||'').trim();if(o.value&&o.value!=='0'&&t&&!/^select|^\*?none/i.test(t)){s.selectedIndex=i;" & _
+        "s.dispatchEvent(new Event('change',{bubbles:true}));did.push((s.id||s.name)+'='+t);break;}}});return did.join(', ');", n))
+    Err.Clear
+
+    If Len(answer) > 0 Then
+        CrownNoteBlocker "United vehicle " & n & ": United left these blank after the VIN - first choice picked: " & answer
+        drv.Wait 1500
+    End If
+
+    started = Now
+    Do
+        answer = CStr(drv.ExecuteScript("var d=document.getElementById('dbxCMPD'+arguments[0]);return d?String(d.options.length):'0';", n))
+        If Val(answer) > 1 Then Exit Do
+        drv.Wait 500
+    Loop While (Now - started) * 86400 < 6
+    Err.Clear
+    On Error GoTo 0
+End Sub
+
 ' The Total under Payment Method (what United wants paid today), found by its
 ' label "Total" with a box in the same row. Blank when there is none.
 Private Function CrownTotalDueJs() As String
