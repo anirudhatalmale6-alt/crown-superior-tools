@@ -255,6 +255,17 @@ Public Function CrownUnitedPremium(ByVal drv As Object) As Boolean
     drv.Wait 1200
     If Not CrownHandleAlert(drv) Then Exit Function
 
+    ' 11 Dec (Tony, Duane Thomas 12772): the plan's Down Payment said 179.69 but
+    ' United's own Total under Payment Method said 184.69, and Continue answered
+    ' "Amount for method of payment should be equal to total amount due". Cash
+    ' must be that Total - so when the page shows one, it is what goes in Cash.
+    figures = CrownUnitedJs(drv, CrownTotalDueJs())
+    If Val(figures) > 0 And Abs(Val(figures) - total) >= 0.005 Then
+        CrownNoteBlocker "United payment page: Total due " & figures & " is not down + balance " & CrownMoney(total) & " - Cash gets the Total due"
+        total = Round(Val(figures), 2)
+        CrownUnitedPayToday = CrownMoney(total)
+    End If
+
     cash = CrownUnitedTypeCash(drv, CrownUnitedPayToday)
 
     If Left$(cash, 2) <> "ok" Then
@@ -437,6 +448,16 @@ Private Function CrownFiguresJs() As String
         "return d.toFixed(2)+'|'+b.toFixed(2);"
 End Function
 
+
+' The Total under Payment Method (what United wants paid today), found by its
+' label "Total" with a box in the same row. Blank when there is none.
+Private Function CrownTotalDueJs() As String
+    CrownTotalDueJs = _
+        "var tds=document.querySelectorAll('td,th');" & _
+        "for(var i=0;i<tds.length;i++){if((tds[i].innerText||'').trim().toLowerCase()!=='total')continue;" & _
+        "var inp=tds[i].parentNode.querySelector('input');" & _
+        "if(inp){var v=(inp.value||'').replace(/[^0-9.]/g,'');if(v)return v;}}return '';"
+End Function
 
 ' The Cash box under Insured Pays Agency, found by its label.
 Private Function CrownCashJs() As String
