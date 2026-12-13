@@ -171,6 +171,7 @@ Public Sub CrownRunQuotes()
     For i = 1 To ids.Count
         who = CStr(names(i))
         note = ""
+        CrownUnitedPicked = ""   ' 13 Dec: United symbol picks for this customer only
         carrier = "United Auto"
         down = ""
         uDue = ""
@@ -395,6 +396,15 @@ Public Sub CrownRunQuotes()
             End If
 
             row = row + 1
+        End If
+
+        ' 13 Dec (Tony): United left a VIN symbol blank and the tool picked the
+        ' first one - the card says so, to check the VIN / vehicle against it.
+        If Len(CrownUnitedPicked) > 0 Then
+            On Error Resume Next
+            CrownQuoteCheck CLng(ids(i)), "United", "United left the VIN symbol blank and the tool picked the first one - " & CrownUnitedPicked & ". Check the VIN / vehicle on the United quote."
+            Err.Clear
+            On Error GoTo Finished
         End If
 
         ' One company priced, the other did not: the card on the website says

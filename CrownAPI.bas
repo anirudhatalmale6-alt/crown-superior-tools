@@ -360,6 +360,16 @@ Public Function CrownQuoteNote(ByVal submissionId As Long, ByVal carrier As Stri
                    & "&reason=" & CrownEnc(Left$(reason, 600)))
 End Function
 
+' 13 Dec: something the tool chose for staff to double-check (United's blank
+' VIN symbol), shown on the customer's card on the website. Not a failed try.
+Public Function CrownQuoteCheck(ByVal submissionId As Long, ByVal carrier As String, ByVal what As String) As String
+    CrownQuoteCheck = CrownPost(CrownBody("quotefail") _
+                    & "&id=" & submissionId _
+                    & "&check_only=1" _
+                    & "&carrier=" & CrownEnc(carrier) _
+                    & "&reason=" & CrownEnc(Left$(what, 600)))
+End Function
+
 Public Function CrownQuoteFail(ByVal submissionId As Long, ByVal reason As String) As String
     CrownQuoteFail = CrownPost(CrownBody("quotefail") _
                    & "&id=" & submissionId _

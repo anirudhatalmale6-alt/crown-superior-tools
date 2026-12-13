@@ -30,6 +30,11 @@ Public CrownUnitedDown As String
 Public CrownUnitedPrevBalance As String
 Public CrownUnitedPayToday As String
 
+' 13 Dec (Tony: "i pick the first one but id like a note of this so i can verify
+' vin did not change"): what CrownUnitedFillVehRow picked for this customer, sent
+' to the website as a note to check. Emptied by the runner for each customer.
+Public CrownUnitedPicked As String
+
 ' The direct bill (no auto pay) quote, read after the auto pay one (24 Oct).
 Public CrownUnitedDirectDown As String
 Public CrownUnitedDirectMonthly As String
@@ -463,11 +468,12 @@ Public Sub CrownUnitedFillVehRow(ByVal drv As Object, ByVal n As String)
         "var d=document.getElementById('dbxCMPD'+arguments[0]);if(!d)return '';var tr=d.closest('tr');if(!tr)return '';var did=[];" & _
         "[].slice.call(tr.querySelectorAll('select')).forEach(function(s){if(s===d||s.disabled||(s.value&&s.value!=='0'&&!/select|none/i.test(s.options[s.selectedIndex]?s.options[s.selectedIndex].text:'')))return;" & _
         "for(var i=0;i<s.options.length;i++){var o=s.options[i],t=(o.text||'').trim();if(o.value&&o.value!=='0'&&t&&!/^select|^\*?none/i.test(t)){s.selectedIndex=i;" & _
-        "s.dispatchEvent(new Event('change',{bubbles:true}));did.push((s.id||s.name)+'='+t);break;}}});return did.join(', ');", n))
+        "s.dispatchEvent(new Event('change',{bubbles:true}));did.push(t);break;}}});return did.join(', ');", n))
     Err.Clear
 
     If Len(answer) > 0 Then
         CrownNoteBlocker "United vehicle " & n & ": United left these blank after the VIN - first choice picked: " & answer
+        CrownUnitedPicked = CrownUnitedPicked & IIf(Len(CrownUnitedPicked) > 0, "; ", "") & "vehicle " & n & ": " & answer
         drv.Wait 1500
     End If
 
