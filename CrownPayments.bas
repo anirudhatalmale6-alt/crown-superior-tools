@@ -858,7 +858,8 @@ Private Function CrownVerveTermDates(ByVal drv As ChromeDriver) As String
         "o[t]=(c.nextElementSibling.innerText||'').trim();});" & _
         "var b=(document.body&&document.body.innerText||'').replace(/\s+/g,' ');" & _
         "var m=/(Policy is (?:Currently )?[A-Za-z\- ]{3,40}?)(?= Policy Messages| Insured Info|$|\.)/i.exec(b);" & _
-        "return (o.Effective||'')+'|'+(o.Expiration||'')+'|'+(m?m[1].trim():'');"))
+        "var cx=/Policy Cancell?ed Effective:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i.exec(b);" & _
+        "return (o.Effective||'')+'|'+(o.Expiration||'')+'|'+(m?m[1].trim():'')+'|'+(cx?cx[1]:'');"))
     On Error GoTo 0
 End Function
 
@@ -1014,7 +1015,7 @@ Private Function CrownDismissPhoneCheck(ByVal drv As ChromeDriver) As String
         "var xs=document.querySelectorAll('a,span,button,img,div');" & _
         "for(var x=0;x<xs.length;x++){var w=((xs[x].innerText||xs[x].title||'')+'')" & _
         ".replace(/^\s+|\s+$/g,'');" & _
-        "if(w==='Ã—'||w==='x'||w.toLowerCase()==='close'){xs[x].click();" & _
+        "if(w==='×'||w==='x'||w.toLowerCase()==='close'){xs[x].click();" & _
         "return 'phone check closed';}}" & _
         "return 'phone check in the way and would not close';")
     On Error GoTo 0
@@ -2136,7 +2137,7 @@ Private Function CrownVerveFutureRows(ByVal drv As ChromeDriver) As String
     ' CrownVerveNextDue.
     On Error Resume Next
     answer = drv.ExecuteScript( _
-        "function c(s){return ((s||'')+'').replace(/Â /g,' ').replace(/[|~]/g,' ').replace(/\s+/g,' ').trim();}" & _
+        "function c(s){return ((s||'')+'').replace(/ /g,' ').replace(/[|~]/g,' ').replace(/\s+/g,' ').trim();}" & _
         "function dt(s){var m=/(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s||'');return m?new Date(+m[3],m[1]-1,+m[2]):null;}" & _
         "var T=new Date();T.setHours(0,0,0,0);" & _
         "var cs=[],ts=document.getElementsByTagName('table');" & _
@@ -2524,6 +2525,7 @@ Public Sub CrownVervePaymentDue()
     Dim verveNotes As Object, between As String, tries As Long
     Dim termEff As String, termExp As String, termOpen As Boolean, noKey As String
     Dim verveSays As String
+    Dim msgCancel As String     ' 15 Dec: "Policy Cancelled Effective: 9/26/2026" under Policy Messages
     Dim siteEnds As Double
     Dim lookupAnswer As String
     Dim signedBackIn As Long
@@ -2619,7 +2621,14 @@ Public Sub CrownVervePaymentDue()
     ' in, which is what lets this ask for one policy after another
     ' without navigating back to anything.
     If Not CrownWaitFor(drv, By, "ID", VERVE_LOOKUP_BOX, 60) Then
-        CrownPayBox "Signed in, but the quick policy lookup never appeared. " & _
+        ' 15 Dec (Tony: "looks like verve didnt run at all"): the second sign-in
+        ' after the Amount Due report did not land on a page with the lookup.
+        ' Once more: sign in again in this window, then try the first window.
+        CrownVerveBackToLookup drv, By, Keys, wsInput
+    End If
+
+    If Not CrownWaitFor(drv, By, "ID", VERVE_LOOKUP_BOX, 30) Then
+        CrownPayBox "Signed in, but the quick policy lookup never appeared (" & CrownVervePageName(drv) & "). " & _
                "Nothing has been changed.", vbExclamation, "Crown Superior"
         Exit Sub
     End If
@@ -2817,6 +2826,7 @@ Public Sub CrownVervePaymentDue()
             termEff = CrownPart(found, 0)
             termExp = CrownPart(found, 1)
             verveSays = CrownVerveStatusWord(CrownPart(found, 2))
+            msgCancel = CrownPart(found, 3)
 
             ClickElement drv, VERVE_BILLING_TAB, "XPATH"
             drv.Wait 1000
@@ -2876,6 +2886,20 @@ Public Sub CrownVervePaymentDue()
                     policyStatus = "Cancelled"
                     cancelDate = stmtCancel
                     note = Trim$(note & " statement ends in a cancellation eff. " & stmtCancel & " with no payment since")
+                End If
+
+                ' 15 Dec (Tony, Dana Nickles GAF20102516: cancelled since 26 Sep but
+                ' still "New Business" on the website): Verve's Policy Info says it
+                ' in red under Policy Messages - "Policy Cancelled Effective:
+                ' 9/26/2026 ... Non-Payment Cancellation". No instalment coming and
+                ' that date passed: Cancelled, on that date.
+                If Len(policyStatus) = 0 Or CrownIsTransactionWord(policyStatus) Or policyStatus = "Cx Notice" Then
+                    If Len(msgCancel) > 0 And CrownUsDate(msgCancel) > 0 And CrownUsDate(msgCancel) <= Date Then
+                        policyStatus = "Cancelled"
+                        cancelDate = CrownFirstDate(msgCancel)
+                        If Len(cancelDate) = 0 Then cancelDate = msgCancel
+                        note = Trim$(note & " Verve's Policy Messages: cancelled effective " & msgCancel)
+                    End If
                 End If
             End If
 
@@ -3470,6 +3494,31 @@ Private Function CrownCouldBePolicyColumn(ByVal text As String) As Boolean
     If InStr(text, "/") > 0 Then Exit Function
 
     CrownCouldBePolicyColumn = CrownLooksLikePolicy(text)
+End Function
+
+' 15 Dec: back to a signed-in Verve page with the quick policy lookup - sign in
+' again in this window; if that does not do it, the first window (where the run
+' signed in at the start) sent to its own Agency page.
+Private Sub CrownVerveBackToLookup(ByVal drv As ChromeDriver, ByVal By As Selenium.By, ByVal Keys As Selenium.Keys, ByVal wsInput As Worksheet)
+    On Error Resume Next
+    drv.Get wsInput.Range("URL_9").value
+    If CrownWaitFor(drv, By, "ID", "LoginControl_LoginNameTextBox", 20) Then
+        EnterData drv, Keys, "LoginControl_LoginNameTextBox", wsInput.Range("USER_2").value, "ID", "", True
+        EnterData drv, Keys, "LoginControl_PasswordTextBox", wsInput.Range("PASS_2").value, "ID", "", True
+        ClickElement drv, "LoginControl_LoginLinkButton", "ID"
+    End If
+    If CrownWaitFor(drv, By, "ID", VERVE_LOOKUP_BOX, 40) Then Exit Sub
+
+    drv.SwitchToPreviousWindow
+    drv.ExecuteScript "location.href=location.href.replace(/controlloader\.aspx.*$/i,'controlloader.aspx?p=Agency');"
+    Err.Clear
+End Sub
+
+' What page Verve is on, for the message when the lookup is missing.
+Private Function CrownVervePageName(ByVal drv As ChromeDriver) As String
+    On Error Resume Next
+    CrownVervePageName = Left$(CStr(drv.ExecuteScript("return (document.title||'')+' - '+location.pathname+' - '+((document.body&&document.body.innerText)||'').replace(/\s+/g,' ').slice(0,120);")), 220)
+    If Len(CrownVervePageName) = 0 Then CrownVervePageName = "page could not be read"
 End Function
 
 ' A transaction, not a status ("Reinstatement", "New Business" ...).
